@@ -1,0 +1,3 @@
+streams:
+  capture_card: ffmpeg:device?video=/dev/video2&input_format=mjpeg&video_size=1280x720&framerate=30#video=h264
+

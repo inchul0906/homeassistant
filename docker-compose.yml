@@ -1,0 +1,66 @@
+
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: homeassistant/home-assistant:stable
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+    environment:
+      - TZ=Asia/Seoul
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro  # 블루투스 연동
+      # 👇 요청하신 컨테이너 내부 일반 유저 경로로 매핑 변경
+      - ./work:/home/ha/work
+      - ./media:/media
+    devices:
+      - /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0:/dev/ttyUSB0
+    depends_on:
+      - mosquitto
+
+  # 2. MQTT 우체국 추가
+  mosquitto:
+    container_name: mosquitto
+    image: eclipse-mosquitto:latest
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/log:/mosquitto/log
+
+  # 3. Frigate AI 엔진 추가
+  frigate:
+    container_name: frigate
+    privileged: true # 카메라 장치 및 가속 처리를 위해 필요
+    restart: unless-stopped
+    image: ghcr.io/blakeblackshear/frigate:stable
+    shm_size: "128mb" # 카메라 2-3대 기준 버퍼 메모리 할당 (필수)
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./frigate/config:/config
+      - ./frigate/storage:/media/frigate
+    network_mode: host
+   # ports:
+   #   - "5000:5000" # Frigate 자체 웹 UI 포트
+    environment:
+      - TZ=Asia/Seoul
+
+  # 4. go2rtc 스트리밍 서버 추가 (새로 추가된 부분)
+  go2rtc:
+    container_name: go2rtc
+    image: alexxit/go2rtc
+    restart: unless-stopped
+    privileged: true
+    user: "0:0"            #  (루트 권한으로 장치 접근 허용)
+    group_add:
+      - video                   # 호스트의 비디오 장치 그룹 권한을 도커에 주입!
+    network_mode: host
+    devices:
+      - /dev/video2:/dev/video2 # 우분투의 캡처 카드를 도커 내부로 매핑
+    volumes:
+      - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml # 설정 파일 연동
+

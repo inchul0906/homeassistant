@@ -1,0 +1,39 @@
+mqtt:
+#  host: mosquitto
+  host: 192.168.102.209
+  port: 1883           # 기본 포트 유지
+
+model:
+  path: plus
+  width: 256
+  height: 256
+  input_tensor: nhwc
+  input_pixel_format: bgr
+
+detectors: # AI 분석 가속기 설정 (설정 안하면 CPU로 구동되나 부하가 큼)
+  ov:
+    type: openvino
+    device: AUTO
+
+cameras:
+  hikvision_01: # 💡 원하는 카메라 이름 지정
+    ffmpeg:
+      input_args: preset-rtsp-generic
+      inputs:
+        - path: 
+            rtsp://admin:maru3999!#@192.168.101.207:554/Streaming/channels/101     # 💡 실제 RTSP 주소
+          roles:
+            - detect
+            - record
+      output_args:
+        record: -f segment -segment_time 10 -segment_format mp4 
+          -reset_timestamps 1 -atf sub_fraction -vcodec copy -acodec copy
+    detect:
+      enabled: true
+      width: 1280 # 카메라 하위 스트림 해상도에 맞춤
+      height: 1080
+      fps: 5 # AI 감지 연산 프레임을 낮추어 CPU 좀비 현상을 방지합니다.
+    record:
+      enabled: true # 녹화 활성화
+
+version: 0.17-0
